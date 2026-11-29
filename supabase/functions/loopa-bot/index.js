@@ -5,7 +5,6 @@ import { handleOwnerStats, STATS_REFRESH } from "./owner-stats.mjs";
 const BOT_NAME = "LOOPAvideo_bot";
 const SITE_ORIGIN = "https://loopacinema.ru";
 const DIRECT_APP_ORIGIN = "https://app.loopacinema.ru";
-const SITE_URL = "https://loopacinema.ru/";
 const WEBVIEW_CHECK_URL = "https://usmanchik005sila-cyber.github.io/LOOPA-network-check/webview-check.html";
 const PROJECT_REF = "wnubqzwsvclvcvozibtc";
 const WEBHOOK_URL = "https://" + PROJECT_REF + ".supabase.co/functions/v1/loopa-bot";
@@ -846,7 +845,7 @@ Deno.serve(async request=>{
       link_preview_options:{is_disabled:true},
       reply_markup:{
         inline_keyboard:[[{text:"🎬 Открыть LOOPA",
-          web_app:{url:SITE_URL}}]]
+          web_app:{url:DIRECT_APP_ORIGIN+"/"}}]]
       }
     });
     return result({ok:true});
