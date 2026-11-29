@@ -4,20 +4,21 @@
 // Never log initData, returned token_hash, user data or server secrets.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const ALLOWED_ORIGIN = "https://loopacinema.ru";
+const DEFAULT_ORIGIN = "https://loopacinema.ru";
+const DIRECT_APP_ORIGIN = "https://app.loopacinema.ru";
 const MAX_INIT_DATA_AGE_SECONDS = 600; // 10 minutes
 const MAX_BODY_BYTES = 12000;
 const MAX_AVATAR_BYTES = 1024 * 1024;
 const encoder = new TextEncoder();
 
-function reply(body, status = 200, retryAfter = 0) {
+function makeReply(origin, body, status = 200, retryAfter = 0) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
       "Pragma": "no-cache",
-      "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+      "Access-Control-Allow-Origin": origin,
       "Vary": "Origin",
       "Access-Control-Allow-Headers": "apikey, authorization, content-type, x-client-info",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -217,9 +218,11 @@ async function repairTelegramProfile(admin, token, telegram, account) {
 }
 
 Deno.serve(async (request) => {
-  if (request.headers.get("Origin") !== ALLOWED_ORIGIN) {
-    return reply({ error: "origin_not_allowed" }, 403);
+  const origin = request.headers.get("Origin");
+  if (origin !== DEFAULT_ORIGIN && origin !== DIRECT_APP_ORIGIN) {
+    return makeReply(DEFAULT_ORIGIN, { error: "origin_not_allowed" }, 403);
   }
+  const reply = (body, status, retryAfter) => makeReply(origin, body, status, retryAfter);
   if (request.method === "OPTIONS") return reply({ ok: true });
   if (request.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
 

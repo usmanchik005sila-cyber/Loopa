@@ -24,9 +24,9 @@ test('avatar gateway checks session and permission before fetching a private pho
       return photoExists ? { data: { size: 4 } } : { error: { statusCode: '404' } };
     } }) } },
   });
-  const request = (token, path = account + '/telegram-avatar.jpg', method = 'GET') => handler(new Request(
+  const request = (token, path = account + '/telegram-avatar.jpg', method = 'GET', origin = 'https://loopacinema.ru') => handler(new Request(
     'https://fixture.example/avatar?' + new URLSearchParams({path}), {
-      method, headers: { Origin: 'https://loopacinema.ru', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      method, headers: { Origin: origin, ...(token ? { Authorization: 'Bearer ' + token } : {}) },
     }));
   assert.equal((await request()).status, 401);
   assert.equal((await request('invalid-fixture')).status, 401);
@@ -53,4 +53,9 @@ test('avatar gateway checks session and permission before fetching a private pho
   assert.equal(lookups, 2);
   assert.equal((await request('local-fixture')).status, 404);
   assert.equal(downloads, 2);
+  const preflight = await request(undefined, undefined, 'OPTIONS', 'https://app.loopacinema.ru');
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'https://app.loopacinema.ru');
+  assert.equal((await request(undefined, undefined, 'GET', 'https://app.loopacinema.ru')).status, 401);
+  assert.equal((await request('local-fixture', undefined, 'GET', 'https://app.loopacinema.ru.invalid')).status, 403);
 });

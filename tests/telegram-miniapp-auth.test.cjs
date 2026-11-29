@@ -10,6 +10,7 @@ const { runInNewContext } = require('node:vm');
 const source = readFileSync(join(__dirname, '../supabase/functions/telegram-miniapp-auth/index.js'), 'utf8');
 const syntheticBotToken = 'synthetic-test-token';
 const origin = 'https://loopacinema.ru';
+const directOrigin = 'https://app.loopacinema.ru';
 
 function signedLaunch(profile = {}, authDate = Math.floor(Date.now() / 1000)) {
   const fields = {
@@ -153,10 +154,10 @@ function mockBridge({ linked = true, issueError = false, claimError = false, act
   });
   return {
     responseFor: request => handler(request),
-    request: async (action, fields, bearer = '') => {
+    request: async (action, fields, bearer = '', requestOrigin = origin) => {
       const response = await handler(new Request(origin, {
         method: 'POST',
-        headers: { Origin: origin, ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
+        headers: { Origin: requestOrigin, ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}) },
         body: JSON.stringify({ action, initData: fields.toString() }),
       }));
       return { code: response.status, headers: response.headers, body: await response.json() };
@@ -373,4 +374,23 @@ test('an existing placeholder imports once through the verified session, includi
   assert.equal(bridge.repairCalls[1].p_display_name,'Алексей');
   assert.equal(bridge.repairCalls[1].p_username,'alex_test');
   assert.equal(bridge.uploads[0].path,'synthetic-profile/telegram-avatar.jpg');
+});
+
+test('direct app origin permits signed Telegram login while preserving the origin and signature checks', async () => {
+  let bridge = mockBridge();
+  const denied = await bridge.request('login', signedLaunch(), '', 'https://app.loopacinema.ru.invalid');
+  assert.equal(denied.code, 403);
+  assert.equal(bridge.mintCount(), 0);
+  const launch = signedLaunch();
+  launch.set('hash', 'a'.repeat(64));
+  const rejected = await bridge.request('login', launch, '', directOrigin);
+  assert.equal(rejected.code, 401);
+  assert.equal(rejected.headers.get('Access-Control-Allow-Origin'), directOrigin);
+  assert.equal(bridge.mintCount(), 0);
+  bridge = mockBridge();
+  const accepted = await bridge.request('login', signedLaunch(), '', directOrigin);
+  assert.equal(accepted.code, 200);
+  assert.equal(accepted.body.status, 'login_ready');
+  assert.equal(accepted.headers.get('Access-Control-Allow-Origin'), directOrigin);
+  assert.equal(bridge.mintCount(), 1);
 });

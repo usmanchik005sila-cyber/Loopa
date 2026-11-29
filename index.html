@@ -3751,7 +3751,7 @@ html[data-loopa-entry="recovery"] #auth-guest :is(.auth-intro,.auth-switch,#auth
     }
     byId('shareRoomLink').onclick=async()=>{
       if(!roomState)return;
-      const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('room',roomState.code);
+      const url=new URL(SITE_URL);url.searchParams.set('room',roomState.code);
       const invitation={title:'Комната LOOPA',text:'🎬 Смотри со мной в LOOPA! 🍿\n\n'+url.href};
       try{
         if(isTelegramMiniApp&&typeof telegramWebApp.shareMessage==='function'){

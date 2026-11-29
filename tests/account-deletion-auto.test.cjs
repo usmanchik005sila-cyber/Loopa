@@ -25,7 +25,7 @@ test("automatic deletion RPC is private and requires a request owned by the user
 });
 
 test("bot authenticates the user and automatically removes their Auth and public data", () => {
-  assert.match(bot, /Origin"\)!==SITE_ORIGIN/);
+  assert.match(bot, /origin!==SITE_ORIGIN&&origin!==DIRECT_APP_ORIGIN/);
   assert.match(bot, /db\.auth\.getUser\(jwt\)/);
   assert.match(bot, /input\.action==="delete_account"/);
   assert.match(bot, /p_action:"claim",p_request_id:requestId,p_actor:actorId\|\|null/);
