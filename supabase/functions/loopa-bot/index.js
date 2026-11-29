@@ -5,6 +5,7 @@ import { handleOwnerStats, STATS_REFRESH } from "./owner-stats.mjs";
 const BOT_NAME = "LOOPAvideo_bot";
 const SITE_ORIGIN = "https://loopacinema.ru";
 const SITE_URL = "https://loopacinema.ru/";
+const WEBVIEW_CHECK_URL = "https://usmanchik005sila-cyber.github.io/LOOPA-network-check/webview-check.html";
 const PROJECT_REF = "wnubqzwsvclvcvozibtc";
 const WEBHOOK_URL = "https://" + PROJECT_REF + ".supabase.co/functions/v1/loopa-bot";
 const utf8 = new TextEncoder();
@@ -769,13 +770,23 @@ Deno.serve(async request=>{
     }
     const message=update?.message;
     if(!message||message.chat?.type!=="private")return result({ok:true});
-    const command=String(message.text||"").trim().match(/^\/(start|help|stop|myid|links?|stats)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/i);
+    const command=String(message.text||"").trim().match(/^\/(start|help|stop|myid|links?|stats|testloopa)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/i);
     if(!command||(command[2]&&command[2].toLowerCase()!==BOT_NAME.toLowerCase()))
       return result({ok:true});
     const chatId=message.chat.id;
     if(!Number.isSafeInteger(chatId))return result({ok:true});
     if(message.from?.id!==chatId)return result({ok:true});
     const name=command[1].toLowerCase();
+    if(name==="testloopa"){
+      if(chatId===ownerTelegramId()){
+        await botAPI(token,"sendMessage",{
+          chat_id:chatId,
+          text:"Тест загрузки LOOPA внутри Telegram на отдельном адресе.",
+          reply_markup:{inline_keyboard:[[{text:"Открыть тест LOOPA",web_app:{url:WEBVIEW_CHECK_URL}}]]}
+        });
+      }
+      return result({ok:true});
+    }
     if(name==="stats"){
       await serveOwnerStats(token,{message});
       return result({ok:true});
