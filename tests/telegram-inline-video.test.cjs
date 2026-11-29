@@ -330,6 +330,9 @@ test('tracking commands work only for the bot owner in a private Telegram chat',
     'loopa_record_telegram_tracking_open',{p_link_id:linkId,p_visitor_hash:hash}
   ]));
   assert.equal(messages.at(-1).reply_markup.inline_keyboard[0][0].text,'🎬 Открыть LOOPA');
+  assert.equal(messages.at(-1).reply_markup.inline_keyboard[0][0].web_app.url,'https://app.loopacinema.ru/');
+  assert.equal((await command('/help',43)).status,200);
+  assert.equal(messages.at(-1).reply_markup.inline_keyboard[0][0].web_app.url,'https://app.loopacinema.ru/');
   assert.equal((await command('/testloopa',42)).status,200);
   assert.equal(messages.at(-1).reply_markup.inline_keyboard[0][0].web_app.url,
     'https://usmanchik005sila-cyber.github.io/LOOPA-network-check/webview-check.html');

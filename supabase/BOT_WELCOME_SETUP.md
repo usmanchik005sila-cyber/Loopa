@@ -8,7 +8,7 @@
 - /stats — только для владельца в личном чате. Кнопка «Обновить статистику» редактирует текущее сообщение.
 - /retrydelete <UUID> — только для владельца; повторяет незавершённую очистку после ошибки, но не требует одобрять запрос
 - Другие сообщения и чаты не обрабатываются
-- Ссылка кнопки: https://loopacinema.ru/
+- Ссылка кнопки в новых сообщениях /start и /help: https://app.loopacinema.ru/
 - Секрет TELEGRAM_BOT_TOKEN хранится только в настройках Edge Functions Supabase; в GitHub он не хранится.
 - Запросы Telegram проверяются через X-Telegram-Bot-Api-Secret-Token. Для header используется HMAC-SHA256 от серверного токена, с сообщением "loopa.telegram.webhook.v1".
 - Обработчик независим от сайта и функции telegram-miniapp-auth.
