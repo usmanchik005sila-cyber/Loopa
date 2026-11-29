@@ -237,8 +237,8 @@ test('room invites preserve the original room link and require the host', async 
       return Response.json({ ok: true, result: { id: 'fixture-message' } });
     }
   });
-  const invite = jwt => receive(new Request('https://example.test/loopa-bot', {
-    method: 'POST', headers: { Origin: 'https://loopacinema.ru', Authorization: 'Bearer ' + jwt },
+  const invite = (jwt, origin = 'https://loopacinema.ru') => receive(new Request('https://example.test/loopa-bot', {
+    method: 'POST', headers: { Origin: origin, Authorization: 'Bearer ' + jwt },
     body: JSON.stringify({ action: 'share_room', code: code.toLowerCase() })
   }));
   assert.equal((await invite('guest')).status, 403);
@@ -270,6 +270,12 @@ test('room invites preserve the original room link and require the host', async 
   assert.equal(preview.photo_file_id, undefined);
   assert.equal(preview.input_message_content.message_text, 'LOOPA');
   assert.equal(preview.reply_markup.inline_keyboard[0][0].url, message.result.reply_markup.inline_keyboard[0][0].url);
+  const direct = await invite('host','https://app.loopacinema.ru');
+  assert.equal(direct.status,200);
+  assert.equal(direct.headers.get('Access-Control-Allow-Origin'),'https://app.loopacinema.ru');
+  assert.equal(prepared.at(-1).result.reply_markup.inline_keyboard[0][0].url,
+    'https://t.me/LOOPAvideo_bot/loopa?startapp=room_abcdef123456');
+  assert.equal((await invite('host','https://app.loopacinema.ru.invalid')).status,403);
 });
 
 test('tracking commands work only for the bot owner in a private Telegram chat', async () => {
@@ -301,6 +307,8 @@ test('tracking commands work only for the bot owner in a private Telegram chat',
   await command('/links', 42, 'group');
   await command('/testloopa', 43);
   await command('/testloopa', 42, 'group');
+  await command('/testapp', 43);
+  await command('/testapp', 42, 'group');
   assert.equal(rpc.length,0);
   assert.equal(messages.length,0);
   assert.equal((await command('/link   Космос',42)).status,200);
@@ -325,6 +333,8 @@ test('tracking commands work only for the bot owner in a private Telegram chat',
   assert.equal((await command('/testloopa',42)).status,200);
   assert.equal(messages.at(-1).reply_markup.inline_keyboard[0][0].web_app.url,
     'https://usmanchik005sila-cyber.github.io/LOOPA-network-check/webview-check.html');
+  assert.equal((await command('/testapp',42)).status,200);
+  assert.equal(messages.at(-1).reply_markup.inline_keyboard[0][0].web_app.url,'https://app.loopacinema.ru/');
 });
 
 test('stats command and refresh require the verified webhook and the current private owner', async () => {

@@ -4,6 +4,7 @@ import { handleOwnerStats, STATS_REFRESH } from "./owner-stats.mjs";
 // Supabase Edge Function "loopa-bot"; Telegram webhook requests are verified.
 const BOT_NAME = "LOOPAvideo_bot";
 const SITE_ORIGIN = "https://loopacinema.ru";
+const DIRECT_APP_ORIGIN = "https://app.loopacinema.ru";
 const SITE_URL = "https://loopacinema.ru/";
 const WEBVIEW_CHECK_URL = "https://usmanchik005sila-cyber.github.io/LOOPA-network-check/webview-check.html";
 const PROJECT_REF = "wnubqzwsvclvcvozibtc";
@@ -374,31 +375,33 @@ async function getRoomVideoCard(room,jwt){
   return {...info,title:info.title||record?.title,cover:info.cover||record?.cover,duration:record?.duration};
 }
 async function miniAppAction(request,token){
-  if(request.headers.get("Origin")!==SITE_ORIGIN)return result({error:"invalid_origin"},403);
+  const origin=request.headers.get("Origin");
+  if(origin!==SITE_ORIGIN&&origin!==DIRECT_APP_ORIGIN)return result({error:"invalid_origin"},403);
+  const reply=(body,status)=>result(body,status,origin);
   const jwt=/^Bearer (.+)$/i.exec(request.headers.get("Authorization")||"")?.[1];
-  if(!jwt)return result({error:"login_required"},401);
-  if(Number(request.headers.get("content-length")||0)>2048)return result({error:"too_large"},413);
+  if(!jwt)return reply({error:"login_required"},401);
+  if(Number(request.headers.get("content-length")||0)>2048)return reply({error:"too_large"},413);
   const input=await request.json();
-  if(!["notify_invite","share_room","delete_account"].includes(input?.action))return result({error:"unknown_action"},400);
+  if(!["notify_invite","share_room","delete_account"].includes(input?.action))return reply({error:"unknown_action"},400);
   const db=adminClient();
   const {data:auth,error}=await db.auth.getUser(jwt);
-  if(error||!auth?.user?.id)return result({error:"login_required"},401);
+  if(error||!auth?.user?.id)return reply({error:"login_required"},401);
   const uid=auth.user.id;
   if(input.action==="delete_account"){
     const requestId=String(input.request_id||"");
-    if(!REQUEST_ID_RE.test(requestId))return result({error:"invalid_deletion_request"},400);
+    if(!REQUEST_ID_RE.test(requestId))return reply({error:"invalid_deletion_request"},400);
     const ownerId=ownerTelegramId();
     const outcome=await processAccountDeletion(db,token,requestId,uid,ownerId);
     const {httpStatus,...body}=outcome;
-    return result(body,httpStatus||200);
+    return reply(body,httpStatus||200);
   }
   if(input.action==="notify_invite"){
-    if(!/^[0-9a-f-]{36}$/i.test(input.invitation||""))return result({error:"invalid_invite"},400);
+    if(!/^[0-9a-f-]{36}$/i.test(input.invitation||""))return reply({error:"invalid_invite"},400);
     const {data:claim,error:claimError}=await db.rpc("loopa_claim_telegram_invite",{p_invitation:input.invitation,p_sender:uid});
     if(claimError)throw claimError;
-    if(!claim)return result({status:"not_eligible"});
+    if(!claim)return reply({status:"not_eligible"});
     const chatId=Number(claim.telegram_id);
-    if(!Number.isSafeInteger(chatId)||chatId<=0)return result({status:"not_eligible"});
+    if(!Number.isSafeInteger(chatId)||chatId<=0)return reply({status:"not_eligible"});
     try{
       const room=await roomInviteDetails(claim.code,jwt).catch(()=>null);
       if(room||Deno.env.get("LOOPA_INVITE_SIGNING_SECRET")){
@@ -407,12 +410,12 @@ async function miniAppAction(request,token){
         if(card.type==="article"){
           const {message_text:text,...settings}=card.input_message_content;
           await botAPI(token,"sendMessage",{chat_id:chatId,text,...settings,reply_markup:card.reply_markup});
-          return result({status:"sent"});
+          return reply({status:"sent"});
         }
         try{
           const photo=await invitationPhotoBytes(card,AbortSignal.timeout(3500));
           await uploadInvitationPhoto(token,chatId,photo,AbortSignal.timeout(5000),card.reply_markup);
-          return result({status:"sent"});
+          return reply({status:"sent"});
         }catch{}
       }
       await botAPI(token,"sendMessage",{
@@ -420,17 +423,17 @@ async function miniAppAction(request,token){
         text:"Посмотрим вместе?",
         reply_markup:{inline_keyboard:[[{text:"Смотреть вместе",url:roomLink(claim.code),style:"danger"}]]}
       });
-      return result({status:"sent"});
-    }catch{return result({status:"telegram_unavailable"});}
+      return reply({status:"sent"});
+    }catch{return reply({status:"telegram_unavailable"});}
   }
   const code=String(input.code||"");
-  if(!/^[a-f0-9]{12}$/i.test(code))return result({error:"invalid_room"},400);
+  if(!/^[a-f0-9]{12}$/i.test(code))return reply({error:"invalid_room"},400);
   const room=await roomInviteDetails(code,jwt);
-  if(!room)return result({error:"not_room_host"},403);
+  if(!room)return reply({error:"not_room_host"},403);
   const {data:link,error:linkError}=await db.from("telegram_miniapp_links").select("telegram_id").eq("user_id",uid).maybeSingle();
   if(linkError)throw linkError;
   const telegramId=Number(link?.telegram_id);
-  if(!Number.isSafeInteger(telegramId)||telegramId<=0)return result({error:"telegram_not_linked"},409);
+  if(!Number.isSafeInteger(telegramId)||telegramId<=0)return reply({error:"telegram_not_linked"},409);
   const info=await getRoomVideoCard(room,jwt).catch(()=>({}));
   const card=await invitationCard(token,crypto.randomUUID(),info.title,info.source,info.cover,roomLink(code),info.duration);
   const [preparedCard]=await useCachedInvitationPhotos(token,[card]);
@@ -438,7 +441,7 @@ async function miniAppAction(request,token){
     user_id:telegramId,result:preparedCard,
     allow_user_chats:true,allow_group_chats:true
   });
-  return result({status:"ready",message_id:prepared.id});
+  return reply({status:"ready",message_id:prepared.id});
 }
 
 
@@ -458,10 +461,10 @@ const HELP = [
   "Для повторного приветствия отправь /start."
 ].join("\n");
 
-function result(body, status=200) {
+function result(body, status=200, origin=SITE_ORIGIN) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: {"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", "Access-Control-Allow-Origin":SITE_ORIGIN, "Access-Control-Allow-Headers":"apikey, authorization, x-client-info, content-type", "Access-Control-Allow-Methods":"GET, POST, OPTIONS", "Vary":"Origin"}
+    headers: {"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store", "Access-Control-Allow-Origin":origin, "Access-Control-Allow-Headers":"apikey, authorization, x-client-info, content-type", "Access-Control-Allow-Methods":"GET, POST, OPTIONS", "Vary":"Origin"}
   });
 }
 function sameSecret(a,b) {
@@ -731,7 +734,10 @@ Deno.serve(async request=>{
     }
     if(request.method==="POST"&&url.searchParams.get("action")==="verify-inline-rutube")
       return await verifyInlineRutube(request,token);
-    if(request.method==="OPTIONS")return request.headers.get("Origin")===SITE_ORIGIN?result({ok:true}):result({error:"invalid_origin"},403);
+    if(request.method==="OPTIONS"){
+      const origin=request.headers.get("Origin");
+      return origin===SITE_ORIGIN||origin===DIRECT_APP_ORIGIN?result({ok:true},200,origin):result({error:"invalid_origin"},403);
+    }
     if(request.method==="POST"&&request.headers.has("Authorization"))
       return await miniAppAction(request,token);
     // No mutation endpoint. Webhook installation is configured separately.
@@ -770,13 +776,23 @@ Deno.serve(async request=>{
     }
     const message=update?.message;
     if(!message||message.chat?.type!=="private")return result({ok:true});
-    const command=String(message.text||"").trim().match(/^\/(start|help|stop|myid|links?|stats|testloopa)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/i);
+    const command=String(message.text||"").trim().match(/^\/(start|help|stop|myid|links?|stats|testloopa|testapp)(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/i);
     if(!command||(command[2]&&command[2].toLowerCase()!==BOT_NAME.toLowerCase()))
       return result({ok:true});
     const chatId=message.chat.id;
     if(!Number.isSafeInteger(chatId))return result({ok:true});
     if(message.from?.id!==chatId)return result({ok:true});
     const name=command[1].toLowerCase();
+    if(name==="testapp"){
+      if(chatId===ownerTelegramId()){
+        await botAPI(token,"sendMessage",{
+          chat_id:chatId,
+          text:"Тест входа LOOPA на отдельном адресе.",
+          reply_markup:{inline_keyboard:[[{text:"Проверить вход в LOOPA",web_app:{url:DIRECT_APP_ORIGIN+"/"}}]]}
+        });
+      }
+      return result({ok:true});
+    }
     if(name==="testloopa"){
       if(chatId===ownerTelegramId()){
         await botAPI(token,"sendMessage",{
@@ -835,6 +851,7 @@ Deno.serve(async request=>{
     });
     return result({ok:true});
   }catch{
-    return result({error:"bot_handler_failed"},500);
+    const origin=request.headers.get("Origin")===DIRECT_APP_ORIGIN?DIRECT_APP_ORIGIN:SITE_ORIGIN;
+    return result({error:"bot_handler_failed"},500,origin);
   }
 });

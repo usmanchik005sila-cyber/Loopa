@@ -1,10 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const origin = "https://loopacinema.ru";
+const siteOrigin = "https://loopacinema.ru";
+const directOrigin = "https://app.loopacinema.ru";
 const avatarPath = /^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/(?:avatar\.(jpg|png|webp)|(telegram-avatar\.jpg))$/;
 const mime = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
-const headers = {
-  "Access-Control-Allow-Origin": origin,
+const baseHeaders = {
   "Access-Control-Allow-Headers": "apikey, authorization",
   "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
   "Cache-Control": "private, no-store",
@@ -13,8 +13,11 @@ const headers = {
 };
 
 Deno.serve(async request => {
+  const origin = request.headers.get("Origin");
+  const allowed = origin === siteOrigin || origin === directOrigin;
+  const headers = { ...baseHeaders, "Access-Control-Allow-Origin": allowed ? origin : siteOrigin };
   const reply = status => new Response(null, { status, headers });
-  if (request.headers.get("Origin") !== origin) return reply(403);
+  if (!allowed) return reply(403);
   if (request.method === "OPTIONS") return reply(204);
   if (request.method !== "GET" && request.method !== "HEAD") return reply(405);
   const token = /^Bearer (\S+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
