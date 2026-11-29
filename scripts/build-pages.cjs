@@ -47,7 +47,7 @@ if (require.main === module) {
   const output = path.join(root, '_site');
   const html = withContentSecurityPolicy(readFileSync(path.join(root, 'index.html'), 'utf8'));
   mkdirSync(output, { recursive: true });
-  for (const item of ['assets', 'CNAME', 'diagnostics.html', 'diagnostics-lite.html']) cpSync(path.join(root, item), path.join(output, item), { recursive: true });
+  for (const item of ['assets', 'CNAME', 'diagnostics.html', 'diagnostics-lite.html', 'diagnostics-network.html']) cpSync(path.join(root, item), path.join(output, item), { recursive: true });
   writeFileSync(path.join(output, 'index.html'), html);
 }
 

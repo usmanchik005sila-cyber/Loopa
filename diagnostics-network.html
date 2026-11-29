@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LOOPA — проверка сети</title>
+<h1>Проверка сети LOOPA</h1>
+<p id="state">HTML проверки получен.</p>
+<pre style="white-space:pre-wrap" id="screen"></pre>
+<noscript>JavaScript отключён.</noscript>
+<script>
+(function () {
+  var screen = document.getElementById('screen');
+  var state = document.getElementById('state');
+  var start = new Date().toISOString();
+  var rows = ['ожидание', 'ожидание', 'ожидание'];
+  var labels = ['Короткий HTML', 'Скрипт диагностики', 'Основной HTML LOOPA'];
+  var suffix = '?network-check=' + Date.now().toString(36);
+  function draw() {
+    screen.textContent = start + '\n\n' + rows.map(function (text, i) { return labels[i] + '\n' + text; }).join('\n\n');
+  }
+  function check(i, path, ending) {
+    var req = new XMLHttpRequest(), clock = Date.now(), bytes = 0, first = null;
+    var status = 0, ray = '';
+    function write(text) {
+      var safeRay = /^[a-f0-9]{12,32}-[A-Z0-9]{3,6}$/i.test(ray || '') ? ' · ' + ray : '';
+      rows[i] = (status ? 'HTTP ' + status + ' · ' : '') +
+        (first === null ? '' : 'заголовки ' + first + ' мс · ') + text + ' · ' + bytes + ' Б' + safeRay;
+      draw();
+    }
+    req.open('GET', path + suffix);
+    req.responseType = 'arraybuffer';
+    req.timeout = 12000;
+    req.onreadystatechange = function () {
+      if (req.readyState === 2) {
+        first = Date.now() - clock;
+        status = req.status;
+        ray = req.getResponseHeader('cf-ray');
+        write('читаем тело');
+      }
+    };
+    req.onprogress = function (event) { bytes = event.loaded; write('читаем тело'); };
+    req.onload = function () {
+      var buffer = req.response;
+      bytes = buffer ? buffer.byteLength : 0;
+      var tail = buffer ? String.fromCharCode.apply(null, new Uint8Array(buffer, Math.max(0, bytes - 256))) : '';
+      write('ответ завершён за ' + (Date.now() - clock) + ' мс' +
+        (req.status === 200 ? (ending.test(tail) ? ' · конец найден' : ' · конец не найден') : ''));
+    };
+    req.onerror = function () { write('ошибка сети'); };
+    req.ontimeout = function () { write('тайм-аут 12 с'); };
+    req.send();
+  }
+  state.textContent = 'Встроенный JavaScript запущен.';
+  draw();
+  check(0, '/diagnostics-lite.html', /<\/html>\s*$/i);
+  check(1, '/assets/diagnostics-v2.js', /\}, 80\);\s*$/);
+  check(2, '/index.html', /<\/html>\s*$/i);
+})();
+</script>
+</html>
