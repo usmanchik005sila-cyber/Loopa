@@ -20,6 +20,12 @@ export function formatOwnerStats(stats) {
     "📊 Статистика LOOPA",
     "",
     "Зарегистрировано: " + f(stats.registered),
+    ...(stats.audience_registered == null ? [] : [
+      "Аудитория (без известных тестовых): " + f(stats.audience_registered),
+      "Собственные / тестовые регистрации: " + f(stats.test_registered),
+      "Активные за сутки без тестовых: " + f(stats.audience_active_24h),
+      "Активные за месяц без тестовых: " + f(stats.audience_active_30d),
+    ]),
     "Онлайн: " + f(stats.online),
     "Новые регистрации:",
     "• Сегодня: " + f(stats.new_today),
