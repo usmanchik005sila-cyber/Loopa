@@ -20,7 +20,7 @@ begin
  if auth.uid() is distinct from new.user_id then return new; end if;
  if tg_op='UPDATE' then
    if old.last_ping_at is not distinct from new.last_ping_at then return new; end if;
-   if (old.last_ping_at at time zone 'Europe/Moscow')::date=d then return new; end if;
+   if (old.last_ping_at at time zone 'Europe/Moscow')::date=d and exists(select 1 from loopa_private.analytics_daily_activity a where a.user_id=new.user_id and a.activity_day=d) then return new; end if;
  end if;
  if not exists(select 1 from auth.users u where u.id=new.user_id and u.confirmed_at is not null and u.deleted_at is null and not u.is_anonymous and not coalesce(u.raw_app_meta_data->'loopa_test_account'='true'::jsonb,false)) then return new; end if;
  insert into loopa_private.analytics_daily_activity values(new.user_id,d) on conflict do nothing;
