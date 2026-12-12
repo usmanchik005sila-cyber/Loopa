@@ -43,6 +43,17 @@ export function formatOwnerStats(stats) {
     "• VK Видео: " + f(stats.providers.vk),
     "• RUTUBE: " + f(stats.providers.rutube),
   ];
+  if (stats.retention) {
+    const r = stats.retention;
+    const rate = (n, d) => d > 0 ? Math.round(100*n/d) + "% (" + f(n) + "/" + f(d) + ")" : "Недостаточно данных";
+    lines.push("", "📈 Возвращаемость (без известных тестовых)",
+      "Наблюдаемые пользователи: " + f(r.observed),
+      "Вернулись в другой день: " + f(r.returned),
+      "D1: " + rate(r.d1_returned,r.d1_eligible),
+      "D7: " + rate(r.d7_returned,r.d7_eligible),
+      "Отсчёт от первого учтённого дня активности.",
+      "Сбор с " + timestamp.format(Date.parse(r.started_at)) + " МСК.");
+  }
   if (sampled - collected < 30 * 86400000) {
     lines.push("", "События комнат учитываются с " + timestamp.format(collected) + " МСК.");
   }
