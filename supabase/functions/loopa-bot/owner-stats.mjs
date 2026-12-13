@@ -43,6 +43,16 @@ export function formatOwnerStats(stats) {
     "• VK Видео: " + f(stats.providers.vk),
     "• RUTUBE: " + f(stats.providers.rutube),
   ];
+  if (stats.platform_playback) {
+    const a=stats.platform_playback;
+    lines.push("", "▶ Воспроизведение за 30 дней (без известных тестовых)");
+    for (const [k,name] of [["youtube","YouTube"],["vk","VK Видео"],["rutube","RUTUBE"]]) {
+      const p=a.providers[k];
+      lines.push(name+": ведущих "+f(p.hosts)+", комнато-дней "+f(p.room_days)+", совместных комнато-дней "+f(p.shared_room_days)+", секунд "+f(p.seconds));
+      lines.push("  Тесты: "+f(p.test_room_days)+" комнато-дней, "+f(p.test_seconds)+" сек.");
+    }
+    lines.push("Оценка по движению позиции ведущего; совместность — по присутствию гостя.", "Сбор с "+timestamp.format(Date.parse(a.started_at))+" МСК.");
+  }
   if (stats.retention) {
     const r = stats.retention;
     const rate = (n, d) => d > 0 ? Math.round(100*n/d) + "% (" + f(n) + "/" + f(d) + ")" : "Недостаточно данных";
