@@ -1,0 +1,7 @@
+CREATE OR REPLACE FUNCTION loopa_private.owner_platform_analytics()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+with p as (select unnest(array['youtube','vk','rutube']) provider),
+d as (select a.*,coalesce(u.raw_app_meta_data->'loopa_test_account'='true'::jsonb,false) test from loopa_private.platform_playback_daily a join auth.users u on u.id=a.host_id where day >= (statement_timestamp() at time zone 'Europe/Moscow')::date-29 and u.deleted_at is null),
+s as (select p.provider,count(distinct d.host_id) filter(where not test) hosts,count(*) filter(where not test) room_days,count(*) filter(where not test and shared_seconds>0) shared_room_days,coalesce(round(sum(seconds) filter(where not test)),0)::bigint seconds,count(*) filter(where test) test_room_days,coalesce(round(sum(seconds) filter(where test)),0)::bigint test_seconds,count(distinct d.room_code) filter(where not test) rooms,count(distinct d.room_code) filter(where not test and shared_seconds>0) shared_rooms,count(distinct d.room_code) filter(where test) test_rooms from p left join d using(provider) group by p.provider)
+select jsonb_build_object('started_at',(select min(started_at) from loopa_private.platform_analytics_start),'providers',jsonb_object_agg(provider,to_jsonb(s)-'provider')) from s;
+$function$;

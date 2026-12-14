@@ -48,8 +48,15 @@ export function formatOwnerStats(stats) {
     lines.push("", "▶ Воспроизведение за 30 дней (без известных тестовых)");
     for (const [k,name] of [["youtube","YouTube"],["vk","VK Видео"],["rutube","RUTUBE"]]) {
       const p=a.providers[k];
-      lines.push(name+": ведущих "+f(p.hosts)+", комнато-дней "+f(p.room_days)+", совместных комнато-дней "+f(p.shared_room_days)+", секунд "+f(p.seconds));
-      lines.push("  Тесты: "+f(p.test_room_days)+" комнато-дней, "+f(p.test_seconds)+" сек.");
+      const duration = s => s < 60 ? f(s)+" сек." : (s >= 3600 ? f(Math.floor(s/3600))+" ч " : "")+f(Math.floor(s/60)%60)+" мин "+f(s%60)+" сек.";
+      lines.push("", name, "• Ведущие, запустившие видео: "+f(p.hosts));
+      if (p.rooms == null) {
+        lines.push("• Дни просмотра по комнатам: "+f(p.room_days), "• Дни совместного просмотра по комнатам: "+f(p.shared_room_days));
+      } else {
+        lines.push("• Комнаты с воспроизведением: "+f(p.rooms), "• Комнаты с совместным просмотром: "+f(p.shared_rooms));
+      }
+      lines.push("• Время воспроизведения: "+duration(p.seconds));
+      lines.push("Тесты: "+f(p.test_rooms ?? p.test_room_days)+(p.test_rooms == null ? " дней по комнатам, " : " комнат, ")+duration(p.test_seconds));
     }
     lines.push("Оценка по движению позиции ведущего; совместность — по присутствию гостя.", "Сбор с "+timestamp.format(Date.parse(a.started_at))+" МСК.");
   }
